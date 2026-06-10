@@ -287,13 +287,14 @@ you'll fix it with a database transaction.
             return {"transferred": data["amount"]}
 
         self.print_action("Calling /transfer with crash=True to simulate a mid-transfer failure...")
-        try:
-            transfer_service.handle_request(
-                "/transfer",
-                data={"from": "alice", "to": "bob", "amount": 50, "crash": True}
-            )
-        except Exception as e:
-            self.print_warning(f"Service crashed mid-transfer: {e}")
+        # The Service building block catches handler exceptions and returns
+        # a {"error": ..., "status": 500} dict instead of raising.
+        response = transfer_service.handle_request(
+            "/transfer",
+            data={"from": "alice", "to": "bob", "amount": 50, "crash": True}
+        )
+        if response.get("status") == 500:
+            self.print_warning(f"Service crashed mid-transfer: {response.get('error')}")
 
         show_balances("After crash")
         self.print_warning(
@@ -342,13 +343,14 @@ you'll fix it with a database transaction.
                 raise
 
         self.print_action("Calling /transfer with crash=True again, this time inside a transaction...")
-        try:
-            transfer_service_atomic.handle_request(
-                "/transfer",
-                data={"from": "alice", "to": "bob", "amount": 50, "crash": True}
-            )
-        except Exception as e:
-            self.print_warning(f"Service crashed mid-transfer: {e}")
+        # Same 500-dict shape as Part A: the Service swallowed the crash,
+        # but the handler's ROLLBACK already ran before re-raising.
+        response = transfer_service_atomic.handle_request(
+            "/transfer",
+            data={"from": "alice", "to": "bob", "amount": 50, "crash": True}
+        )
+        if response.get("status") == 500:
+            self.print_warning(f"Service crashed mid-transfer: {response.get('error')}")
 
         show_balances("After crash inside transaction")
         self.print_result(

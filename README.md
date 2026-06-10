@@ -19,7 +19,7 @@ course4-supplement/
 │   └── lab2_service_external_service.py       Service + External Service —
 │                                              payment integration, webhooks
 │
-└── challenges/course4/     Technical Design Document templates (Phase 5)
+└── challenges/course4/     Technical Design Document templates
 ```
 
 ## Quick start
@@ -27,9 +27,9 @@ course4-supplement/
 You need Python 3.8 or higher. No third-party packages are required: the labs use only the standard library.
 
 ```bash
-git clone https://github.com/systemthinkinglab/course4-supplement.git
+git clone https://github.com/kayashaolu/course4-supplement.git
 cd course4-supplement
-python3 labs/course4/lab1_service_relational_db.py
+python3 labs/course4/lab1_service_relational_db.py   # Windows: use 'py -3' and backslash paths
 ```
 
 ## Running the labs
@@ -84,7 +84,7 @@ python3 labs/course4/lab2_service_external_service.py --no-interactive
 
 ## Challenge templates
 
-Phase 5 of the course will publish three Technical Design Document templates here for the Course 4 Capstone Challenge: designing **FlexFund**, a consumer lending platform.
+Three Technical Design Document templates for the Course 4 Capstone Challenge live here: designing **FlexFund**, a consumer lending platform.
 
 - **Part 1: MVP Foundation** — loan flow end to end, idempotent credit pull and disbursement, append-only audit log
 - **Part 2: Compliance + Credit Engine** — Time-based loan lifecycle, deterministic Credit Engine Service, retry pipeline with dead-letter

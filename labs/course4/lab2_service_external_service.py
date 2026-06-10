@@ -324,10 +324,11 @@ latency. The work is the same; only the boundary changes.
             time.sleep(0.1)
 
         self.direct_print(f"   Processed by Worker: {len(processed_orders)}/10 orders")
+        async_display = f"{avg_async:.1f}ms" if avg_async >= 1.0 else "under 1ms"
         self.print_result(
-            f"Sync: {avg_sync:.0f}ms blocking the user. "
-            f"Async: {avg_async:.1f}ms returning to the user. "
-            f"User waits ~{avg_sync / max(avg_async, 0.1):.0f}x less in the async design."
+            f"User-facing wait went from {avg_sync:.0f}ms (sync) to "
+            f"{async_display} (async). The user stopped waiting for the "
+            f"processor; the Worker waits instead."
         )
         self.print_info("""
 Same External Service work, same per-call latency, completely different
@@ -775,7 +776,10 @@ replays.
         safe_events_recorded: List[str] = []
         safe_lock = threading.Lock()
         safe_event_ids_seen: set = set()
-        REPLAY_WINDOW_SECONDS = 5  # tight window for the lab; production is 5 min
+        # Wide enough that the lab's narration (even at typewriter speed)
+        # never pushes a fresh webhook outside the window. Production uses
+        # a similar order of magnitude: Stripe's tolerance is 5 minutes.
+        REPLAY_WINDOW_SECONDS = 120
 
         @safe_service.route("/webhook")
         def safe_webhook(data):
@@ -850,9 +854,10 @@ replays.
         self.direct_print(f"   Replay 2: {r2.get('data')}")
         self.print_result(
             "Both replays were caught — same event_id, already seen. "
-            "deduped=true is the safe-no-op response. The replay window "
-            "(here 5 seconds; in production five minutes) bounds the size "
-            "of the seen-event set the Service has to remember."
+            "deduped=true is the safe-no-op response. The timestamps were "
+            "still fresh (inside the 120-second replay window), so it was "
+            "the event_id dedup set — not the timestamp check — that "
+            "caught them."
         )
 
         # -------------------------------------------------------------------
@@ -866,13 +871,15 @@ older than the window are rejected by the timestamp check before they
 even reach the dedup set. We will simulate an old webhook arriving.
 """)
 
-        # An "old" webhook with timestamp from 30 seconds ago
-        old_ts = int(time.time()) - 30
+        # A genuinely old webhook: timestamp from 10 minutes ago, far
+        # outside the 120-second replay window. The signature is VALID —
+        # only the timestamp is stale.
+        old_ts = int(time.time()) - 600
         old_webhook = make_processor_webhook(
             event_id="evt_020", charge_id="ch_old", status="succeeded",
             timestamp=old_ts
         )
-        self.print_action(f"Attacker replays a 30-second-old webhook (replay window is 5s).")
+        self.print_action("Attacker replays a webhook stamped 10 minutes ago (replay window is 120s).")
         r = safe_service.handle_request("/webhook", data=old_webhook)
         self.direct_print(f"   Result: {r.get('data')}")
         self.print_result(
